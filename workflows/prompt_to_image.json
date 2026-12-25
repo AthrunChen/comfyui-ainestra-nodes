@@ -1,0 +1,50 @@
+{
+  "last_node_id": 3,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraPromptEnhancer",
+      "pos": [120, 180],
+      "size": [340, 220],
+      "widgets_values": [
+        "neon cyberpunk rain alley at dusk with wet asphalt reflections",
+        "deepseek-v4-pro",
+        "cinematic-photo",
+        0.7,
+        300,
+        "",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "AinestraImageGenerate",
+      "pos": [520, 180],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 1 }],
+      "widgets_values": [
+        "",
+        "gpt-image-2.6",
+        "1024x1024",
+        "standard",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [920, 180],
+      "size": [300, 260],
+      "inputs": [{ "name": "images", "type": "IMAGE", "link": 2 }],
+      "widgets_values": ["ainestra_output"]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "IMAGE"]
+  ],
+  "version": 0.4
+}

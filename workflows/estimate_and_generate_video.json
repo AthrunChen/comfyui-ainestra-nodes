@@ -1,0 +1,40 @@
+{
+  "last_node_id": 2,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraVideoEstimate",
+      "pos": [120, 180],
+      "size": [340, 220],
+      "widgets_values": [
+        "slow aerial drone orbit over misty alpine lake at sunrise, 35mm cinematic lens",
+        "sora-2",
+        5,
+        "16:9",
+        "720p",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "AinestraVideoGenerate",
+      "pos": [520, 180],
+      "size": [360, 260],
+      "widgets_values": [
+        "slow aerial drone orbit over misty alpine lake at sunrise, 35mm cinematic lens",
+        "sora-2",
+        5,
+        "16:9",
+        "720p",
+        5.0,
+        60,
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    }
+  ],
+  "links": [],
+  "version": 0.4
+}

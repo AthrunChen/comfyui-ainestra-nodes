@@ -1,0 +1,15 @@
+{
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraPublicCatalog",
+      "pos": [140, 180],
+      "size": [320, 120],
+      "widgets_values": ["https://api.ainestracloud.com/v1"]
+    }
+  ],
+  "links": [],
+  "version": 0.4
+}

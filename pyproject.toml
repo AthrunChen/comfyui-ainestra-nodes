@@ -1,0 +1,17 @@
+[project]
+name = "comfyui-ainestra-nodes"
+description = "Unified ComfyUI custom nodes for prompt enhancement, OpenAI-compatible image generation, pre-flight video cost estimation, async video rendering, and live public model pricing via Ainestra Cloud."
+version = "1.0.0"
+license = { file = "LICENSE" }
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/AthrunChen/comfyui-ainestra-nodes"
+Documentation = "https://docs.ainestracloud.com/?utm_source=github&utm_medium=oss&utm_campaign=comfyui-ainestra-nodes"
+
+[tool.comfy]
+PublisherId = "athrunchen"
+DisplayName = "Ainestra Cloud Multimodal Nodes"
+Icon = ""
