@@ -160,13 +160,13 @@ class TestAinestraClientAndNodes(unittest.TestCase):
         client = AinestraClient(api_key="unit-test-key", http_json=fake_video, sleep_fn=sleeps.append)
 
         est_json, summary = AinestraVideoEstimate().estimate(
-            "drone over lake", "sora-2", 5, "16:9", "720p", _client=client
+            "drone over lake", "seedance-2.0-mini-720p", 5, "16:9", "720p", _client=client
         )
         self.assertIn("0.42", est_json)
         self.assertIn("est_cost=0.42", summary)
 
         video_url, task_id, status_json = AinestraVideoGenerate().generate_video(
-            "drone over lake", "sora-2", 5, "16:9", "720p", 1.0, 5, _client=client
+            "drone over lake", "seedance-2.0-mini-720p", 5, "16:9", "720p", 1.0, 5, _client=client
         )
         self.assertEqual(video_url, "https://cdn.example.invalid/vid.mp4")
         self.assertEqual(task_id, "vid_123")

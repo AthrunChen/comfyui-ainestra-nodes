@@ -227,7 +227,7 @@ class AinestraClient:
     def estimate_video(
         self,
         prompt: str,
-        model: str = "sora-2",
+        model: str = "seedance-2.0-mini-720p",
         duration_seconds: int = 5,
         aspect_ratio: str = "16:9",
         resolution: str = "720p",
@@ -248,7 +248,7 @@ class AinestraClient:
     def generate_video_async(
         self,
         prompt: str,
-        model: str = "sora-2",
+        model: str = "seedance-2.0-mini-720p",
         duration_seconds: int = 5,
         aspect_ratio: str = "16:9",
         resolution: str = "720p",

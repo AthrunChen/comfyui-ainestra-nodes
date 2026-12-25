@@ -14,14 +14,22 @@ from .ainestra_client import (
 CATEGORY = "Ainestra Cloud"
 
 DEFAULT_TEXT_MODELS = [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+    "gpt-6.3-astra",
+    "gpt-6.2-sol",
+    "gemini-4-carbon",
+    "gemini-3.8-flash",
     "deepseek-v4-pro",
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash",
+    "kimi-k3",
+    "qwen-3.8-max",
+    "minimax-m3",
     "claude-fable-5",
     "claude-opus-4-8",
     "gpt-5.6-sol",
-    "gpt-5.6-luna",
     "gpt-5.6-terra",
-    "glm-5.2",
-    "kimi-k3",
 ]
 
 
@@ -88,7 +96,7 @@ class AinestraImageGenerate:
         return {
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "minimalist studio photograph of ceramic coffee cup"}),
-                "model": ("STRING", {"default": "gpt-image-2.6"}),
+                "model": ("STRING", {"default": "gpt-image-2.6-sunburst"}),
                 "size": (["1024x1024", "1024x1536", "1536x1024"], {"default": "1024x1024"}),
                 "quality": (["standard", "high"], {"default": "standard"}),
             },
@@ -133,7 +141,7 @@ class AinestraVideoEstimate:
         return {
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "slow drone orbit over misty alpine lake at sunrise"}),
-                "model": ("STRING", {"default": "sora-2"}),
+                "model": ("STRING", {"default": "seedance-2.0-mini-720p"}),
                 "duration_seconds": ("INT", {"default": 5, "min": 2, "max": 30}),
                 "aspect_ratio": (["16:9", "9:16", "1:1", "4:3", "3:4"], {"default": "16:9"}),
                 "resolution": (["480p", "720p", "1080p"], {"default": "720p"}),
@@ -182,7 +190,7 @@ class AinestraVideoGenerate:
         return {
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "slow drone orbit over misty alpine lake at sunrise"}),
-                "model": ("STRING", {"default": "sora-2"}),
+                "model": ("STRING", {"default": "seedance-2.0-mini-720p"}),
                 "duration_seconds": ("INT", {"default": 5, "min": 2, "max": 30}),
                 "aspect_ratio": (["16:9", "9:16", "1:1", "4:3", "3:4"], {"default": "16:9"}),
                 "resolution": (["480p", "720p", "1080p"], {"default": "720p"}),
