@@ -15,7 +15,6 @@
         320,
         "",
         "",
-        "https://api.ainestracloud.com/v1",
         "deepseek-v4.1-flash"
       ]
     },
@@ -30,8 +29,7 @@
         "gpt-image-2.6-sunburst",
         "1024x1536",
         "high",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     },
     {
@@ -54,8 +52,7 @@
         5,
         "9:16",
         "1080p",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     },
     {
@@ -73,7 +70,6 @@
         5.0,
         60,
         "",
-        "https://api.ainestracloud.com/v1",
         ""
       ]
     },
@@ -92,8 +88,7 @@
         "noir suspense, rain ambience, cello pulse, cinematic",
         0.5,
         "",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     }
   ],

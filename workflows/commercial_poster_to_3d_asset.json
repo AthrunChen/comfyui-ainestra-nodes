@@ -15,7 +15,6 @@
         280,
         "",
         "",
-        "https://api.ainestracloud.com/v1",
         "gemini-3.8-flash"
       ]
     },
@@ -30,8 +29,7 @@
         "gemini-nano-banana-3",
         "1024x1024",
         "high",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     },
     {
@@ -59,8 +57,7 @@
         "",
         1.0,
         "",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     }
   ],

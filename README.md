@@ -46,6 +46,12 @@ python main.py
 
 Supports both single-group keys and multi-group aggregated keys (`<route_slug>/<model>`, e.g. `claude-max/claude-opus-5-6`, `music/suno-v6`, `3d/tripo-h-v3.1-text-to-3d`). Need a key? Create one at [Ainestra Cloud](https://ainestracloud.com/?utm_source=github&utm_medium=oss&utm_campaign=comfyui-ainestra-nodes).
 
+### Endpoint & Asset Security Model
+
+- All API calls use **HTTPS only** against `https://api.ainestracloud.com` by default; workflows cannot override the target host or send `AINESTRA_API_KEY` to untrusted endpoints.
+- Generated image downloads enforce **HTTPS only** on approved service hosts (`api.ainestracloud.com`, `cdn.ainestracloud.com`) and block unsafe or cross-host redirects.
+- Operators running an internal HTTPS proxy may optionally set `AINESTRA_BASE_URL` (HTTPS only) and `AINESTRA_ALLOWED_ASSET_HOSTS` in the ComfyUI server environment.
+
 ---
 
 ## 1-Click Drag-and-Drop Production Workflows (`workflows/` · 5 Templates)

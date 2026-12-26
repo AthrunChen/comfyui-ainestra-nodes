@@ -13,8 +13,7 @@
         5,
         "16:9",
         "720p",
-        "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     },
     {
@@ -31,7 +30,7 @@
         5.0,
         60,
         "",
-        "https://api.ainestracloud.com/v1"
+        ""
       ]
     }
   ],

@@ -7,7 +7,7 @@
       "type": "AinestraPublicCatalog",
       "pos": [140, 180],
       "size": [320, 120],
-      "widgets_values": ["https://api.ainestracloud.com/v1"]
+      "widgets_values": []
     }
   ],
   "links": [],

@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -35,9 +36,11 @@ from comfyui_ainestra_nodes.ainestra_client import (  # noqa: E402
     SIGNUP_URL,
     AinestraAPIError,
     AinestraClient,
+    _StrictHTTPSRedirectHandler,
     normalize_base_url,
     resolve_api_key,
     sanitize_public_pricing,
+    validate_asset_url,
 )
 from comfyui_ainestra_nodes.nodes import (  # noqa: E402
     NODE_CLASS_MAPPINGS,
@@ -53,13 +56,15 @@ from comfyui_ainestra_nodes.nodes import (  # noqa: E402
 
 
 class TestComfyUINodeSchemas(unittest.TestCase):
-    def test_mappings_and_exports_match(self) -> None:
+    def test_mappings_exports_and_no_workflow_base_url_widget(self) -> None:
         self.assertEqual(set(NODE_CLASS_MAPPINGS.keys()), set(NODE_DISPLAY_NAME_MAPPINGS.keys()))
         self.assertEqual(pkg.NODE_CLASS_MAPPINGS, NODE_CLASS_MAPPINGS)
         self.assertEqual(len(NODE_CLASS_MAPPINGS), 7)
         for name, cls in NODE_CLASS_MAPPINGS.items():
             inp = cls.INPUT_TYPES()
             self.assertIn("required", inp, name)
+            self.assertNotIn("base_url", inp.get("required", {}), name)
+            self.assertNotIn("base_url", inp.get("optional", {}), name)
             self.assertTrue(hasattr(cls, cls.FUNCTION), name)
             self.assertEqual(len(cls.RETURN_TYPES), len(cls.RETURN_NAMES), name)
             self.assertEqual(cls.CATEGORY, "Ainestra Cloud")
@@ -78,10 +83,123 @@ class TestComfyUINodeSchemas(unittest.TestCase):
             for node in data["nodes"]:
                 self.assertIn(node["type"], known, f"Unknown node {node['type']} in {path.name}")
                 node_ids.add(node["id"])
+                if node["type"] in NODE_CLASS_MAPPINGS:
+                    inp = NODE_CLASS_MAPPINGS[node["type"]].INPUT_TYPES()
+                    expected_widgets = len(inp.get("required", {})) + len(inp.get("optional", {}))
+                    self.assertEqual(
+                        len(node.get("widgets_values", [])),
+                        expected_widgets,
+                        f"Widget count mismatch on {node['type']} in {path.name}",
+                    )
             for link in data.get("links", []):
                 _, src_id, _, dst_id, _, _ = link
                 self.assertIn(src_id, node_ids, f"Broken link src {src_id} in {path.name}")
                 self.assertIn(dst_id, node_ids, f"Broken link dst {dst_id} in {path.name}")
+
+
+class TestSecurityAllowlists(unittest.TestCase):
+    def setUp(self) -> None:
+        self._old_base = os.environ.pop("AINESTRA_BASE_URL", None)
+        self._old_assets = os.environ.pop("AINESTRA_ALLOWED_ASSET_HOSTS", None)
+
+    def tearDown(self) -> None:
+        if self._old_base is not None:
+            os.environ["AINESTRA_BASE_URL"] = self._old_base
+        else:
+            os.environ.pop("AINESTRA_BASE_URL", None)
+        if self._old_assets is not None:
+            os.environ["AINESTRA_ALLOWED_ASSET_HOSTS"] = self._old_assets
+        else:
+            os.environ.pop("AINESTRA_ALLOWED_ASSET_HOSTS", None)
+
+    def test_base_url_blocks_non_https_local_and_arbitrary_hosts(self) -> None:
+        self.assertEqual(normalize_base_url("https://api.ainestracloud.com/v1/"), "https://api.ainestracloud.com/v1")
+        self.assertEqual(normalize_base_url("https://api.ainestracloud.com/team/v1"), "https://api.ainestracloud.com/team/v1")
+        for bad in (
+            "file:///etc/passwd",
+            "http://api.ainestracloud.com/v1",
+            "http://127.0.0.1:8188/system_stats",
+            "https://127.0.0.1:8443/v1",
+            "https://evil.example.com/v1",
+            "https://api.ainestracloud.com.evil.com/v1",
+            "https://user:pass@api.ainestracloud.com/v1",
+            "https://api.ainestracloud.com:8443/v1",
+            "ftp://api.ainestracloud.com/v1",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(AinestraAPIError):
+                    normalize_base_url(bad)
+
+    def test_operator_env_base_url_allows_only_configured_https_origin(self) -> None:
+        os.environ["AINESTRA_BASE_URL"] = "https://gateway.internal.example/v1/"
+        self.assertEqual(normalize_base_url(None), "https://gateway.internal.example/v1")
+        self.assertEqual(normalize_base_url("https://gateway.internal.example/group-a/v1"), "https://gateway.internal.example/group-a/v1")
+        with self.assertRaises(AinestraAPIError):
+            normalize_base_url("https://other.internal.example/v1")
+
+        os.environ["AINESTRA_BASE_URL"] = "http://127.0.0.1:8080/v1"
+        with self.assertRaises(AinestraAPIError):
+            normalize_base_url(None)
+
+    def test_asset_url_blocks_disallowed_hosts_before_download(self) -> None:
+        self.assertEqual(
+            validate_asset_url("https://cdn.ainestracloud.com/images/out.png"),
+            "https://cdn.ainestracloud.com/images/out.png",
+        )
+        self.assertEqual(
+            validate_asset_url("https://api.ainestracloud.com/v1/images/out.png"),
+            "https://api.ainestracloud.com/v1/images/out.png",
+        )
+        for bad in (
+            "file:///etc/passwd",
+            "http://cdn.ainestracloud.com/out.png",
+            "http://127.0.0.1:8188/view?filename=secret.png",
+            "https://127.0.0.1/out.png",
+            "https://evil.example.com/out.png",
+            "https://cdn.ainestracloud.com.evil.com/out.png",
+            "https://user:pass@cdn.ainestracloud.com/out.png",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(AinestraAPIError):
+                    validate_asset_url(bad)
+
+        fetch_called = False
+
+        def forbidden_fetch(u: str, timeout: float = 60.0) -> bytes:
+            nonlocal fetch_called
+            fetch_called = True
+            return b"SHOULD_NOT_RUN"
+
+        client = AinestraClient(
+            api_key="unit-test-key",
+            http_json=lambda *a, **kw: {"data": [{"url": "http://127.0.0.1:8188/secret.png"}]},
+            http_bytes=forbidden_fetch,
+        )
+        with self.assertRaises(AinestraAPIError):
+            client.generate_image("test")
+        self.assertFalse(fetch_called)
+
+    def test_strict_redirect_handler_blocks_disallowed_target_and_strips_auth(self) -> None:
+        handler = _StrictHTTPSRedirectHandler(
+            allowed_hosts=frozenset({"api.ainestracloud.com", "cdn.ainestracloud.com"}),
+            allowed_ports={None},
+            allow_auth_hosts=frozenset({"api.ainestracloud.com"}),
+        )
+        req = urllib.request.Request(
+            "https://api.ainestracloud.com/v1/images/asset",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with self.assertRaises(AinestraAPIError):
+            handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example.com/steal")
+        with self.assertRaises(AinestraAPIError):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://127.0.0.1/internal")
+
+        redirected = handler.redirect_request(
+            req, None, 302, "Found", {}, "https://cdn.ainestracloud.com/file.png"
+        )
+        assert redirected is not None
+        self.assertEqual(redirected.full_url, "https://cdn.ainestracloud.com/file.png")
+        self.assertIsNone(redirected.get_header("Authorization"))
 
 
 class TestAinestraClientAndNodes(unittest.TestCase):
@@ -138,7 +256,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
             )
         self.assertEqual(calls, ["claude-sonnet-5-6"])
 
-    def test_image_generate_b64_and_url(self) -> None:
+    def test_image_generate_b64_and_allowed_url(self) -> None:
         raw_png = b"\x89PNG\r\n\x1a\nFAKEPNG"
         b64 = base64.b64encode(raw_png).decode("ascii")
 
@@ -160,7 +278,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
         self.assertEqual(url, "")
 
         def fake_url(method: str, url: str, payload=None, headers=None, timeout=60.0):
-            return {"data": [{"url": "https://cdn.example.invalid/out.png", "revised_prompt": "URL cup"}]}
+            return {"data": [{"url": "https://cdn.ainestracloud.com/out.png", "revised_prompt": "URL cup"}]}
 
         client2 = AinestraClient(
             api_key="unit-test-key",
@@ -177,13 +295,13 @@ class TestAinestraClientAndNodes(unittest.TestCase):
         )
         self.assertEqual(tensor2, ("MOCK_TENSOR", raw_png))
         self.assertEqual(revised2, "URL cup")
-        self.assertEqual(url2, "https://cdn.example.invalid/out.png")
+        self.assertEqual(url2, "https://cdn.ainestracloud.com/out.png")
 
     def test_video_estimate_and_async_polling(self) -> None:
         responses = [
             {"id": "vid_123", "status": "queued"},
             {"id": "vid_123", "status": "processing"},
-            {"id": "vid_123", "status": "completed", "video_url": "https://cdn.example.invalid/vid.mp4"},
+            {"id": "vid_123", "status": "completed", "video_url": "https://cdn.ainestracloud.com/vid.mp4"},
         ]
         seen_headers: List[Dict[str, str]] = []
 
@@ -214,7 +332,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
             idempotency_key="vid-idem-001",
             _client=client,
         )
-        self.assertEqual(video_url, "https://cdn.example.invalid/vid.mp4")
+        self.assertEqual(video_url, "https://cdn.ainestracloud.com/vid.mp4")
         self.assertEqual(task_id, "vid_123")
         self.assertIn("completed", status_json)
         self.assertEqual(len(sleeps), 2)
@@ -227,7 +345,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
             {
                 "id": "mus_901",
                 "status": "completed",
-                "outputs": [{"index": 0, "format": "mp3", "url": "https://cdn.example.invalid/track.mp3"}],
+                "outputs": [{"index": 0, "format": "mp3", "url": "https://cdn.ainestracloud.com/track.mp3"}],
             },
         ]
 
@@ -248,7 +366,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
             idempotency_key="mus-idem-001",
             _client=client,
         )
-        self.assertEqual(audio_url, "https://cdn.example.invalid/track.mp3")
+        self.assertEqual(audio_url, "https://cdn.ainestracloud.com/track.mp3")
         self.assertEqual(task_id, "mus_901")
         self.assertIn("completed", status_json)
         self.assertEqual(calls[0]["url"], "https://api.ainestracloud.com/v1/music/generations")
@@ -275,7 +393,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
             "tripo-h-v3.1-text-to-3d",
             2.0,
             5,
-            image_url="https://cdn.example.invalid/watch.png",
+            image_url="https://cdn.ainestracloud.com/watch.png",
             max_cost_usd=1.0,
             idempotency_key="m3d-idem-001",
             _client=client,
@@ -284,7 +402,7 @@ class TestAinestraClientAndNodes(unittest.TestCase):
         self.assertEqual(task_id, "m3d_777")
         self.assertIn("completed", status_json)
         self.assertEqual(calls[0]["url"], "https://api.ainestracloud.com/v1/3d/generations")
-        self.assertEqual(calls[0]["payload"]["image_url"], "https://cdn.example.invalid/watch.png")
+        self.assertEqual(calls[0]["payload"]["image_url"], "https://cdn.ainestracloud.com/watch.png")
         self.assertEqual(calls[0]["headers"].get("X-Max-Cost"), "1")
         self.assertEqual(calls[0]["headers"].get("Idempotency-Key"), "m3d-idem-001")
         self.assertEqual(calls[1]["url"], "https://api.ainestracloud.com/v1/3d/tasks/m3d_777")

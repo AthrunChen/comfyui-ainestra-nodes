@@ -8,13 +8,16 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Optional, Set, Tuple
 
-DEFAULT_BASE_URL = "https://api.ainestracloud.com/v1"
+OFFICIAL_API_HOST = "api.ainestracloud.com"
+OFFICIAL_ASSET_HOSTS: FrozenSet[str] = frozenset({"api.ainestracloud.com", "cdn.ainestracloud.com"})
+DEFAULT_BASE_URL = f"https://{OFFICIAL_API_HOST}/v1"
 PUBLIC_PRICING_PATH = "/api/v1/pricing/public"
 SIGNUP_URL = "https://ainestracloud.com/?utm_source=github&utm_medium=oss&utm_campaign=comfyui-ainestra-nodes"
-USER_AGENT = "comfyui-ainestra-nodes/1.1.0 (+https://github.com/AthrunChen/comfyui-ainestra-nodes)"
+USER_AGENT = "comfyui-ainestra-nodes/1.1.1 (+https://github.com/AthrunChen/comfyui-ainestra-nodes)"
 RETRYABLE_FAILOVER_CODES = {429, 500, 502, 503, 504}
 
 
@@ -26,11 +29,102 @@ class AinestraAPIError(RuntimeError):
         self.status_code = status_code
 
 
-def normalize_base_url(base_url: Optional[str]) -> str:
-    raw = (base_url or os.environ.get("AINESTRA_BASE_URL") or DEFAULT_BASE_URL).strip()
-    if not raw:
-        raw = DEFAULT_BASE_URL
+def _parse_https_origin(url: str, label: str) -> Tuple[str, str, Optional[int]]:
+    """Validate that ``url`` is a strict HTTPS URL with no embedded credentials."""
+    raw = (url or "").strip()
+    if not raw or any(ch.isspace() or ord(ch) < 32 for ch in raw):
+        raise AinestraAPIError(f"Invalid {label}: URL must be a non-empty HTTPS URL without whitespace")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme.lower() != "https":
+        raise AinestraAPIError(f"Invalid {label}: only https:// URLs are allowed (got {parsed.scheme or 'none'})")
+    if parsed.username is not None or parsed.password is not None:
+        raise AinestraAPIError(f"Invalid {label}: embedded credentials in URL are not allowed")
+    host = (parsed.hostname or "").strip().rstrip(".").lower()
+    if not host:
+        raise AinestraAPIError(f"Invalid {label}: missing hostname")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise AinestraAPIError(f"Invalid {label}: malformed port") from exc
+    if port == 443:
+        port = None
+    return raw, host, port
+
+
+def _get_operator_origin() -> Optional[Tuple[str, str, Optional[int]]]:
+    """Return the validated operator-configured ``AINESTRA_BASE_URL`` origin, if set."""
+    env_url = os.environ.get("AINESTRA_BASE_URL", "").strip()
+    if not env_url:
+        return None
+    raw, host, port = _parse_https_origin(env_url, "AINESTRA_BASE_URL")
+    return raw.rstrip("/"), host, port
+
+
+def _allowed_api_origins() -> Set[Tuple[str, Optional[int]]]:
+    origins: Set[Tuple[str, Optional[int]]] = {(OFFICIAL_API_HOST, None)}
+    op = _get_operator_origin()
+    if op is not None:
+        origins.add((op[1], op[2]))
+    return origins
+
+
+def get_allowed_asset_hosts(base_url: Optional[str] = None) -> FrozenSet[str]:
+    """Return allowed HTTPS hosts for downloading generated image assets."""
+    hosts: Set[str] = set(OFFICIAL_ASSET_HOSTS)
+    if base_url:
+        _, host, _ = _parse_https_origin(base_url, "base_url")
+        hosts.add(host)
+    op = _get_operator_origin()
+    if op is not None:
+        hosts.add(op[1])
+    extra = os.environ.get("AINESTRA_ALLOWED_ASSET_HOSTS", "").strip()
+    if extra:
+        for part in extra.split(","):
+            candidate = part.strip().rstrip(".").lower()
+            if not candidate:
+                continue
+            if "/" in candidate or ":" in candidate or "@" in candidate or any(c.isspace() for c in candidate):
+                raise AinestraAPIError(f"Invalid AINESTRA_ALLOWED_ASSET_HOSTS entry: {candidate!r}")
+            hosts.add(candidate)
+    return frozenset(hosts)
+
+
+def normalize_base_url(base_url: Optional[str] = None) -> str:
+    """Validate and normalize the API base URL.
+
+    Only ``https://api.ainestracloud.com`` or an HTTPS origin explicitly configured by
+    the ComfyUI operator via the ``AINESTRA_BASE_URL`` environment variable is permitted.
+    """
+    op = _get_operator_origin()
+    candidate = (base_url or "").strip()
+    if not candidate:
+        return op[0] if op is not None else DEFAULT_BASE_URL
+
+    raw, host, port = _parse_https_origin(candidate, "base_url")
+    allowed = _allowed_api_origins()
+    if (host, port) not in allowed:
+        raise AinestraAPIError(
+            f"Disallowed base_url host '{host}'. Only https://{OFFICIAL_API_HOST} "
+            "or the operator-configured HTTPS AINESTRA_BASE_URL origin is allowed."
+        )
     return raw.rstrip("/")
+
+
+def validate_asset_url(
+    url: str,
+    allowed_hosts: Optional[FrozenSet[str]] = None,
+    allowed_ports: Optional[Set[Optional[int]]] = None,
+) -> str:
+    """Validate that an asset download URL is HTTPS on an approved service host."""
+    raw, host, port = _parse_https_origin(url, "asset_url")
+    hosts = allowed_hosts if allowed_hosts is not None else get_allowed_asset_hosts()
+    ports = allowed_ports if allowed_ports is not None else {None}
+    if host not in hosts or port not in ports:
+        raise AinestraAPIError(
+            f"Refusing to fetch asset from disallowed host '{host}'. "
+            "Only HTTPS URLs on Ainestra Cloud service hosts are allowed."
+        )
+    return raw
 
 
 def resolve_api_key(api_key: Optional[str] = None) -> str:
@@ -43,6 +137,46 @@ def resolve_api_key(api_key: Optional[str] = None) -> str:
     return key
 
 
+class _StrictHTTPSRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Redirect handler that enforces HTTPS-only allowed hosts and strips Authorization across hosts."""
+
+    def __init__(
+        self,
+        allowed_hosts: FrozenSet[str],
+        allowed_ports: Set[Optional[int]],
+        allow_auth_hosts: FrozenSet[str],
+    ) -> None:
+        super().__init__()
+        self._allowed_hosts = allowed_hosts
+        self._allowed_ports = allowed_ports
+        self._allow_auth_hosts = allow_auth_hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        _, host, port = _parse_https_origin(resolved, "redirect_url")
+        if host not in self._allowed_hosts or port not in self._allowed_ports:
+            raise AinestraAPIError(f"Blocked redirect to disallowed host '{host}'")
+        new_req = super().redirect_request(req, fp, code, msg, headers, resolved)
+        if new_req is not None and host not in self._allow_auth_hosts:
+            new_req.remove_header("Authorization")
+            new_req.unredirected_hdrs.pop("Authorization", None)
+        return new_req
+
+
+def _build_https_only_opener(
+    allowed_hosts: FrozenSet[str],
+    allowed_ports: Set[Optional[int]],
+    allow_auth_hosts: FrozenSet[str],
+) -> urllib.request.OpenerDirector:
+    """Build a urllib opener supporting ONLY HTTPS (never file://, ftp://, or http://)."""
+    opener = urllib.request.OpenerDirector()
+    opener.add_handler(urllib.request.HTTPSHandler())
+    opener.add_handler(urllib.request.HTTPDefaultErrorHandler())
+    opener.add_handler(_StrictHTTPSRedirectHandler(allowed_hosts, allowed_ports, allow_auth_hosts))
+    opener.add_handler(urllib.request.HTTPErrorProcessor())
+    return opener
+
+
 def _default_http_json(
     method: str,
     url: str,
@@ -50,6 +184,13 @@ def _default_http_json(
     headers: Optional[Dict[str, str]] = None,
     timeout: float = 60.0,
 ) -> Dict[str, Any]:
+    raw_url, host, port = _parse_https_origin(url, "request_url")
+    allowed_origins = _allowed_api_origins()
+    if (host, port) not in allowed_origins:
+        raise AinestraAPIError(f"Blocked API request to disallowed host '{host}'")
+    allowed_hosts = frozenset(h for h, _ in allowed_origins)
+    allowed_ports = {p for _, p in allowed_origins}
+
     req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if headers:
         req_headers.update(headers)
@@ -57,31 +198,54 @@ def _default_http_json(
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         req_headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=req_headers, method=method.upper())
+    req = urllib.request.Request(raw_url, data=data, headers=req_headers, method=method.upper())
+    opener = _build_https_only_opener(allowed_hosts, allowed_ports, allow_auth_hosts=allowed_hosts)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8", errors="replace")
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as exc:
-        err_body = ""
+        err_msg = ""
         try:
             err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            parsed_err = json.loads(err_body)
+            if isinstance(parsed_err, dict):
+                err_obj = parsed_err.get("error")
+                if isinstance(err_obj, dict) and err_obj.get("message"):
+                    err_msg = str(err_obj["message"])[:200]
+                elif isinstance(err_obj, str):
+                    err_msg = err_obj[:200]
+                elif parsed_err.get("message"):
+                    err_msg = str(parsed_err["message"])[:200]
         except Exception:
             pass
-        raise AinestraAPIError(f"HTTP {exc.code} from {url}: {err_body}", status_code=exc.code) from exc
+        suffix = f": {err_msg}" if err_msg else ""
+        raise AinestraAPIError(f"HTTP {exc.code} from {host}{suffix}", status_code=exc.code) from exc
     except urllib.error.URLError as exc:
-        raise AinestraAPIError(f"Network error calling {url}: {exc.reason}") from exc
+        raise AinestraAPIError(f"Network error calling {host}: {exc.reason}") from exc
 
 
-def _default_http_bytes(url: str, timeout: float = 60.0) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
+def _default_http_bytes(
+    url: str,
+    timeout: float = 60.0,
+    allowed_hosts: Optional[FrozenSet[str]] = None,
+) -> bytes:
+    hosts = allowed_hosts if allowed_hosts is not None else get_allowed_asset_hosts()
+    op = _get_operator_origin()
+    ports: Set[Optional[int]] = {None}
+    if op is not None:
+        ports.add(op[2])
+    safe_url = validate_asset_url(url, allowed_hosts=hosts, allowed_ports=ports)
+    _, host, _ = _parse_https_origin(safe_url, "asset_url")
+    req = urllib.request.Request(safe_url, headers={"User-Agent": USER_AGENT}, method="GET")
+    opener = _build_https_only_opener(hosts, ports, allow_auth_hosts=frozenset())
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             return resp.read()
     except urllib.error.HTTPError as exc:
-        raise AinestraAPIError(f"HTTP {exc.code} downloading asset from {url}", status_code=exc.code) from exc
+        raise AinestraAPIError(f"HTTP {exc.code} downloading asset from {host}", status_code=exc.code) from exc
     except urllib.error.URLError as exc:
-        raise AinestraAPIError(f"Network error downloading asset from {url}: {exc.reason}") from exc
+        raise AinestraAPIError(f"Network error downloading asset from {host}: {exc.reason}") from exc
 
 
 def _extract_primary_asset_url(
@@ -169,7 +333,7 @@ def decode_image_to_comfy_tensor(raw_bytes: bytes) -> Any:
 
 
 class AinestraClient:
-    """Thin client wrapper with injectable transport for deterministic offline testing."""
+    """Thin client wrapper with strict HTTPS host allowlisting and injectable transport for offline testing."""
 
     def __init__(
         self,
@@ -184,6 +348,15 @@ class AinestraClient:
         self._http_json = http_json
         self._http_bytes = http_bytes
         self._sleep = sleep_fn
+
+    def _allowed_asset_hosts(self) -> FrozenSet[str]:
+        return get_allowed_asset_hosts(self.base_url)
+
+    def _allowed_asset_ports(self) -> Set[Optional[int]]:
+        ports: Set[Optional[int]] = {None}
+        _, _, base_port = _parse_https_origin(self.base_url, "base_url")
+        ports.add(base_port)
+        return ports
 
     def _auth_headers(
         self,
@@ -302,7 +475,20 @@ class AinestraClient:
         if first.get("b64_json"):
             raw_bytes = base64.b64decode(first["b64_json"])
         elif url:
-            raw_bytes = self._http_bytes(url, timeout=120.0)
+            safe_url = validate_asset_url(
+                url,
+                allowed_hosts=self._allowed_asset_hosts(),
+                allowed_ports=self._allowed_asset_ports(),
+            )
+            if self._http_bytes is _default_http_bytes:
+                raw_bytes = self._http_bytes(
+                    safe_url,
+                    timeout=120.0,
+                    allowed_hosts=self._allowed_asset_hosts(),
+                )
+            else:
+                raw_bytes = self._http_bytes(safe_url, timeout=120.0)
+            url = safe_url
         else:
             raise AinestraAPIError("Image item returned neither b64_json nor url")
         return raw_bytes, revised, url

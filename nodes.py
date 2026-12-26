@@ -6,7 +6,6 @@ import json
 from typing import Any, Callable, Dict, Tuple
 
 from .ainestra_client import (
-    DEFAULT_BASE_URL,
     AinestraClient,
     decode_image_to_comfy_tensor,
 )
@@ -50,7 +49,6 @@ class AinestraPromptEnhancer:
             "optional": {
                 "system_prompt": ("STRING", {"multiline": True, "default": ""}),
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
                 "fallback_model": ("STRING", {"default": "deepseek-v4.1-flash"}),
             },
         }
@@ -69,11 +67,10 @@ class AinestraPromptEnhancer:
         max_tokens: int,
         system_prompt: str = "",
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         fallback_model: str = "",
         _client: AinestraClient | None = None,
     ) -> Tuple[str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         sys_msg = system_prompt.strip() or (
             f"Rewrite the user's idea into one concise, vivid visual prompt in '{style_preset}' style "
             "specifying subject, lighting, lens/camera framing, and texture. Return only the prompt."
@@ -103,7 +100,6 @@ class AinestraImageGenerate:
             },
             "optional": {
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
             },
         }
 
@@ -119,11 +115,10 @@ class AinestraImageGenerate:
         size: str,
         quality: str,
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         _client: AinestraClient | None = None,
         _decoder: Callable[[bytes], Any] = decode_image_to_comfy_tensor,
     ) -> Tuple[Any, str, str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         raw_bytes, revised, url = client.generate_image(
             prompt=prompt,
             model=model,
@@ -149,7 +144,6 @@ class AinestraVideoEstimate:
             },
             "optional": {
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
             },
         }
 
@@ -166,10 +160,9 @@ class AinestraVideoEstimate:
         aspect_ratio: str,
         resolution: str,
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         res = client.estimate_video(
             prompt=prompt,
             model=model,
@@ -200,7 +193,6 @@ class AinestraVideoGenerate:
             },
             "optional": {
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
                 "idempotency_key": ("STRING", {"default": ""}),
             },
         }
@@ -220,11 +212,10 @@ class AinestraVideoGenerate:
         poll_interval_sec: float,
         max_polls: int,
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         idempotency_key: str = "",
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str, str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         res = client.generate_video_async(
             prompt=prompt,
             model=model,
@@ -258,7 +249,6 @@ class AinestraMusicGenerate:
                 "max_cost_usd": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 100.0, "step": 0.05}),
                 "idempotency_key": ("STRING", {"default": ""}),
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
             },
         }
 
@@ -278,10 +268,9 @@ class AinestraMusicGenerate:
         max_cost_usd: float = 0.0,
         idempotency_key: str = "",
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str, str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         audio_url, task_id, done = client.generate_music_async(
             prompt=prompt,
             model=model,
@@ -312,7 +301,6 @@ class Ainestra3DGenerate:
                 "max_cost_usd": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 100.0, "step": 0.05}),
                 "idempotency_key": ("STRING", {"default": ""}),
                 "api_key": ("STRING", {"default": ""}),
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
             },
         }
 
@@ -331,10 +319,9 @@ class Ainestra3DGenerate:
         max_cost_usd: float = 0.0,
         idempotency_key: str = "",
         api_key: str = "",
-        base_url: str = DEFAULT_BASE_URL,
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str, str]:
-        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        client = _client or AinestraClient(api_key=api_key)
         model_url, task_id, done = client.generate_3d_async(
             prompt=prompt,
             model=model,
@@ -354,9 +341,7 @@ class AinestraPublicCatalog:
     def INPUT_TYPES(cls) -> Dict[str, Any]:
         return {
             "required": {},
-            "optional": {
-                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
-            },
+            "optional": {},
         }
 
     RETURN_TYPES = ("STRING", "STRING")
@@ -366,10 +351,9 @@ class AinestraPublicCatalog:
 
     def fetch_catalog(
         self,
-        base_url: str = DEFAULT_BASE_URL,
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str]:
-        client = _client or AinestraClient(base_url=base_url)
+        client = _client or AinestraClient()
         catalog = client.fetch_public_pricing()
         names = "\n".join(m["name"] for m in catalog.get("models", []))
         return (json.dumps(catalog, ensure_ascii=False, indent=2), names)

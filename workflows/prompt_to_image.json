@@ -15,7 +15,6 @@
         300,
         "",
         "",
-        "https://api.ainestracloud.com/v1",
         "deepseek-v4.1-flash"
       ]
     },
@@ -30,9 +29,7 @@
         "gpt-image-2.6-sunburst",
         "1024x1024",
         "standard",
-        "",
-        "https://api.ainestracloud.com/v1",
-        "deepseek-v4.1-flash"
+        ""
       ]
     },
     {
