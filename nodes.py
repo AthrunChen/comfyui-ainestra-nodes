@@ -1,4 +1,4 @@
-"""ComfyUI custom nodes for Ainestra Cloud unified multimodal APIs."""
+"""ComfyUI custom nodes for Ainestra Cloud unified multimodal APIs (LLM, Image, Video, Music, 3D)."""
 
 from __future__ import annotations
 
@@ -24,17 +24,15 @@ DEFAULT_TEXT_MODELS = [
     "deepseek-v4.1-flash",
     "glm-5.3-flash",
     "kimi-k3",
+    "kimi-k2.7-code",
     "qwen-3.8-max",
     "minimax-m3",
     "claude-fable-5",
-    "claude-opus-4-8",
-    "gpt-5.6-sol",
-    "gpt-5.6-terra",
 ]
 
 
 class AinestraPromptEnhancer:
-    """Expand short visual ideas into production-ready image or video prompts."""
+    """Expand short visual ideas into production-ready prompts with optional 429/5xx failover."""
 
     @classmethod
     def INPUT_TYPES(cls) -> Dict[str, Any]:
@@ -43,7 +41,7 @@ class AinestraPromptEnhancer:
                 "prompt": ("STRING", {"multiline": True, "default": "cyberpunk rain alley at dusk"}),
                 "model": (DEFAULT_TEXT_MODELS, {"default": "deepseek-v4-pro"}),
                 "style_preset": (
-                    ["cinematic-photo", "anime-keyframe", "product-studio", "3d-octane", "custom"],
+                    ["cinematic-photo", "anime-keyframe", "product-studio", "3d-octane", "short-drama", "custom"],
                     {"default": "cinematic-photo"},
                 ),
                 "temperature": ("FLOAT", {"default": 0.7, "min": 0.0, "max": 1.5, "step": 0.05}),
@@ -53,6 +51,7 @@ class AinestraPromptEnhancer:
                 "system_prompt": ("STRING", {"multiline": True, "default": ""}),
                 "api_key": ("STRING", {"default": ""}),
                 "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
+                "fallback_model": ("STRING", {"default": "deepseek-v4.1-flash"}),
             },
         }
 
@@ -71,6 +70,7 @@ class AinestraPromptEnhancer:
         system_prompt: str = "",
         api_key: str = "",
         base_url: str = DEFAULT_BASE_URL,
+        fallback_model: str = "",
         _client: AinestraClient | None = None,
     ) -> Tuple[str]:
         client = _client or AinestraClient(base_url=base_url, api_key=api_key)
@@ -84,6 +84,7 @@ class AinestraPromptEnhancer:
             model=model,
             temperature=temperature,
             max_tokens=max_tokens,
+            fallback_model=fallback_model,
         )
         return (enhanced,)
 
@@ -200,6 +201,7 @@ class AinestraVideoGenerate:
             "optional": {
                 "api_key": ("STRING", {"default": ""}),
                 "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
+                "idempotency_key": ("STRING", {"default": ""}),
             },
         }
 
@@ -219,6 +221,7 @@ class AinestraVideoGenerate:
         max_polls: int,
         api_key: str = "",
         base_url: str = DEFAULT_BASE_URL,
+        idempotency_key: str = "",
         _client: AinestraClient | None = None,
     ) -> Tuple[str, str, str]:
         client = _client or AinestraClient(base_url=base_url, api_key=api_key)
@@ -230,10 +233,118 @@ class AinestraVideoGenerate:
             resolution=resolution,
             poll_interval=poll_interval_sec,
             max_polls=max_polls,
+            idempotency_key=idempotency_key,
         )
         video_url = str(res.get("video_url") or res.get("url") or (res.get("output") or {}).get("url") or "")
         task_id = str(res.get("id") or res.get("task_id") or "")
         return (video_url, task_id, json.dumps(res, ensure_ascii=False, indent=2))
+
+
+class AinestraMusicGenerate:
+    """Submit an async music generation job via /v1/music/generations with budget & idempotency guardrails."""
+
+    @classmethod
+    def INPUT_TYPES(cls) -> Dict[str, Any]:
+        return {
+            "required": {
+                "prompt": ("STRING", {"multiline": True, "default": "cinematic synthwave tension underscore for short drama"}),
+                "model": ("STRING", {"default": "suno-v6"}),
+                "instrumental": ("BOOLEAN", {"default": True}),
+                "poll_interval_sec": ("FLOAT", {"default": 5.0, "min": 1.0, "max": 30.0, "step": 1.0}),
+                "max_polls": ("INT", {"default": 60, "min": 1, "max": 240}),
+            },
+            "optional": {
+                "style_tags": ("STRING", {"default": "cinematic, synthwave, atmospheric"}),
+                "max_cost_usd": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 100.0, "step": 0.05}),
+                "idempotency_key": ("STRING", {"default": ""}),
+                "api_key": ("STRING", {"default": ""}),
+                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "STRING", "STRING")
+    RETURN_NAMES = ("audio_url", "task_id", "status_json")
+    FUNCTION = "generate_music"
+    CATEGORY = CATEGORY
+
+    def generate_music(
+        self,
+        prompt: str,
+        model: str,
+        instrumental: bool,
+        poll_interval_sec: float,
+        max_polls: int,
+        style_tags: str = "",
+        max_cost_usd: float = 0.0,
+        idempotency_key: str = "",
+        api_key: str = "",
+        base_url: str = DEFAULT_BASE_URL,
+        _client: AinestraClient | None = None,
+    ) -> Tuple[str, str, str]:
+        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        audio_url, task_id, done = client.generate_music_async(
+            prompt=prompt,
+            model=model,
+            instrumental=instrumental,
+            style_tags=style_tags,
+            max_cost_usd=max_cost_usd,
+            idempotency_key=idempotency_key,
+            poll_interval=poll_interval_sec,
+            max_polls=max_polls,
+        )
+        return (audio_url, task_id, json.dumps(done, ensure_ascii=False, indent=2))
+
+
+class Ainestra3DGenerate:
+    """Submit an async 3D mesh generation job via /v1/3d/generations (Tripo / Hitem3D / Trellis)."""
+
+    @classmethod
+    def INPUT_TYPES(cls) -> Dict[str, Any]:
+        return {
+            "required": {
+                "prompt": ("STRING", {"multiline": True, "default": "stylized matte ceramic espresso cup with brass handle"}),
+                "model": ("STRING", {"default": "tripo-h-v3.1-text-to-3d"}),
+                "poll_interval_sec": ("FLOAT", {"default": 5.0, "min": 1.0, "max": 30.0, "step": 1.0}),
+                "max_polls": ("INT", {"default": 60, "min": 1, "max": 240}),
+            },
+            "optional": {
+                "image_url": ("STRING", {"default": ""}),
+                "max_cost_usd": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 100.0, "step": 0.05}),
+                "idempotency_key": ("STRING", {"default": ""}),
+                "api_key": ("STRING", {"default": ""}),
+                "base_url": ("STRING", {"default": DEFAULT_BASE_URL}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "STRING", "STRING")
+    RETURN_NAMES = ("model_url", "task_id", "status_json")
+    FUNCTION = "generate_3d"
+    CATEGORY = CATEGORY
+
+    def generate_3d(
+        self,
+        prompt: str,
+        model: str,
+        poll_interval_sec: float,
+        max_polls: int,
+        image_url: str = "",
+        max_cost_usd: float = 0.0,
+        idempotency_key: str = "",
+        api_key: str = "",
+        base_url: str = DEFAULT_BASE_URL,
+        _client: AinestraClient | None = None,
+    ) -> Tuple[str, str, str]:
+        client = _client or AinestraClient(base_url=base_url, api_key=api_key)
+        model_url, task_id, done = client.generate_3d_async(
+            prompt=prompt,
+            model=model,
+            image_url=image_url,
+            max_cost_usd=max_cost_usd,
+            idempotency_key=idempotency_key,
+            poll_interval=poll_interval_sec,
+            max_polls=max_polls,
+        )
+        return (model_url, task_id, json.dumps(done, ensure_ascii=False, indent=2))
 
 
 class AinestraPublicCatalog:
@@ -269,13 +380,17 @@ NODE_CLASS_MAPPINGS = {
     "AinestraImageGenerate": AinestraImageGenerate,
     "AinestraVideoEstimate": AinestraVideoEstimate,
     "AinestraVideoGenerate": AinestraVideoGenerate,
+    "AinestraMusicGenerate": AinestraMusicGenerate,
+    "Ainestra3DGenerate": Ainestra3DGenerate,
     "AinestraPublicCatalog": AinestraPublicCatalog,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "AinestraPromptEnhancer": "Ainestra Prompt Enhancer (LLM)",
+    "AinestraPromptEnhancer": "Ainestra Prompt Enhancer (LLM + Failover)",
     "AinestraImageGenerate": "Ainestra Image Generate",
     "AinestraVideoEstimate": "Ainestra Video Cost Estimate",
     "AinestraVideoGenerate": "Ainestra Video Generate (Async)",
+    "AinestraMusicGenerate": "Ainestra Music Generate (Async)",
+    "Ainestra3DGenerate": "Ainestra 3D Asset Generate (Async)",
     "AinestraPublicCatalog": "Ainestra Public Model Catalog",
 }

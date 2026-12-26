@@ -1,0 +1,108 @@
+{
+  "last_node_id": 6,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraPromptEnhancer",
+      "pos": [80, 220],
+      "size": [340, 250],
+      "widgets_values": [
+        "vertical 9:16 suspense short-drama scene: detective enters rain-soaked rooftop terrace at midnight, neon skyline behind",
+        "claude-sonnet-5-6",
+        "short-drama",
+        0.65,
+        320,
+        "",
+        "",
+        "https://api.ainestracloud.com/v1",
+        "deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "AinestraImageGenerate",
+      "pos": [480, 60],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 1 }],
+      "widgets_values": [
+        "",
+        "gpt-image-2.6-sunburst",
+        "1024x1536",
+        "high",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [880, 60],
+      "size": [300, 240],
+      "inputs": [{ "name": "images", "type": "IMAGE", "link": 2 }],
+      "widgets_values": ["ainestra_short_drama_keyframe"]
+    },
+    {
+      "id": 4,
+      "type": "AinestraVideoEstimate",
+      "pos": [480, 340],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 3 }],
+      "widgets_values": [
+        "",
+        "kling-v3-pro",
+        5,
+        "9:16",
+        "1080p",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "AinestraVideoGenerate",
+      "pos": [880, 340],
+      "size": [360, 270],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 4 }],
+      "widgets_values": [
+        "",
+        "kling-v3-pro",
+        5,
+        "9:16",
+        "1080p",
+        5.0,
+        60,
+        "",
+        "https://api.ainestracloud.com/v1",
+        ""
+      ]
+    },
+    {
+      "id": 6,
+      "type": "AinestraMusicGenerate",
+      "pos": [480, 620],
+      "size": [360, 260],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 5 }],
+      "widgets_values": [
+        "",
+        "suno-v6",
+        true,
+        5.0,
+        60,
+        "noir suspense, rain ambience, cello pulse, cinematic",
+        0.5,
+        "",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "IMAGE"],
+    [3, 1, 0, 4, 0, "STRING"],
+    [4, 1, 0, 5, 0, "STRING"],
+    [5, 1, 0, 6, 0, "STRING"]
+  ],
+  "version": 0.4
+}

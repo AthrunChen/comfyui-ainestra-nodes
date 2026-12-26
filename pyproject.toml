@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-ainestra-nodes"
-description = "Unified ComfyUI custom nodes for prompt enhancement, OpenAI-compatible image generation, pre-flight video cost estimation, async video rendering, and live public model pricing via Ainestra Cloud."
-version = "1.0.0"
+description = "Unified ComfyUI custom nodes for LLM prompt enhancement with 429 failover, image generation, video cost estimation & rendering, Suno/FlowMusic audio generation, Tripo/Hitem3D 3D asset generation, and live public pricing via Ainestra Cloud."
+version = "1.1.0"
 license = { file = "LICENSE" }
 readme = "README.md"
 requires-python = ">=3.10"

@@ -15,7 +15,8 @@
         300,
         "",
         "",
-        "https://api.ainestracloud.com/v1"
+        "https://api.ainestracloud.com/v1",
+        "deepseek-v4.1-flash"
       ]
     },
     {
@@ -26,11 +27,12 @@
       "inputs": [{ "name": "prompt", "type": "STRING", "link": 1 }],
       "widgets_values": [
         "",
-        "gpt-image-2.6",
+        "gpt-image-2.6-sunburst",
         "1024x1024",
         "standard",
         "",
-        "https://api.ainestracloud.com/v1"
+        "https://api.ainestracloud.com/v1",
+        "deepseek-v4.1-flash"
       ]
     },
     {

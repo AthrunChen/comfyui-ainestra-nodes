@@ -1,0 +1,74 @@
+{
+  "last_node_id": 4,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraPromptEnhancer",
+      "pos": [80, 180],
+      "size": [340, 250],
+      "widgets_values": [
+        "minimalist brushed titanium smart watch on dark volcanic stone, soft rim studio light, ultra sharp commercial product photography",
+        "gpt-6.2-sol",
+        "product-studio",
+        0.5,
+        280,
+        "",
+        "",
+        "https://api.ainestracloud.com/v1",
+        "gemini-3.8-flash"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "AinestraImageGenerate",
+      "pos": [480, 80],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 1 }],
+      "widgets_values": [
+        "",
+        "gemini-nano-banana-3",
+        "1024x1024",
+        "high",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [880, 80],
+      "size": [300, 240],
+      "inputs": [{ "name": "images", "type": "IMAGE", "link": 2 }],
+      "widgets_values": ["ainestra_commercial_poster"]
+    },
+    {
+      "id": 4,
+      "type": "Ainestra3DGenerate",
+      "pos": [880, 360],
+      "size": [360, 260],
+      "inputs": [
+        { "name": "prompt", "type": "STRING", "link": 3 },
+        { "name": "image_url", "type": "STRING", "link": 4 }
+      ],
+      "widgets_values": [
+        "",
+        "tripo-h-v3.1-text-to-3d",
+        5.0,
+        60,
+        "",
+        1.0,
+        "",
+        "",
+        "https://api.ainestracloud.com/v1"
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "IMAGE"],
+    [3, 1, 0, 4, 0, "STRING"],
+    [4, 2, 2, 4, 1, "STRING"]
+  ],
+  "version": 0.4
+}
