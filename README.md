@@ -26,7 +26,15 @@ Unified **ComfyUI** custom nodes for **LLM prompt enhancement (with 429/5xx auto
 
 ## Installation
 
-### Option 1: Direct Git Clone into `ComfyUI/custom_nodes`
+### Option 1: Official ComfyUI-Manager (Recommended · 1-Click)
+
+Listed in the official [ComfyUI-Manager](https://github.com/Comfy-Org/ComfyUI-Manager) registry:
+
+1. Open **Manager → Custom Nodes Manager** inside ComfyUI.
+2. Search for **`Ainestra`** (`Ainestra Cloud Multimodal & LLM Nodes`).
+3. Click **Install** and restart ComfyUI.
+
+### Option 2: Direct Git Clone into `ComfyUI/custom_nodes`
 
 ```bash
 cd /path/to/ComfyUI/custom_nodes
@@ -35,7 +43,7 @@ git clone https://github.com/AthrunChen/comfyui-ainestra-nodes.git
 
 No extra `pip install` packages are required — this pack uses Python's standard library for HTTP and ComfyUI's built-in `Pillow`, `numpy`, and `torch` for tensor conversion.
 
-### Option 2: Configure Your API Key Safely (Recommended)
+### Configure Your API Key Safely (Recommended)
 
 Export `AINESTRA_API_KEY` before launching ComfyUI so you never save credentials inside exported workflow `.json` files:
 
@@ -68,7 +76,7 @@ Drag and drop any JSON file from [`workflows/`](./workflows/) straight onto your
 
 ## 中文快速安装与一键工作流说明
 
-1. 进入 ComfyUI 的 `custom_nodes` 目录克隆本仓库（零第三方 pip 依赖）：
+1. **官方 ComfyUI-Manager 一键安装（推荐）**：在 ComfyUI 中打开 **Manager → Custom Nodes Manager**，搜索 **`Ainestra`** 点击 **Install** 并重启即可（已正式收录至官方 `ComfyUI-Manager`）。或手动克隆至 `custom_nodes` 目录（零第三方 pip 依赖）：
    ```bash
    git clone https://github.com/AthrunChen/comfyui-ainestra-nodes.git
    ```
@@ -91,4 +99,4 @@ python3 -m unittest discover -s tests -v
 - [multimodal-ai-workflow-playbook](https://github.com/AthrunChen/multimodal-ai-workflow-playbook) — Image, Video, Music & 3D workflow playbook
 - [ainestra-multimodal-mcp](https://github.com/AthrunChen/ainestra-multimodal-mcp) — Official MCP Registry server for Image, Video, Music & 3D generation
 - [dify-plugin-ainestra](https://github.com/AthrunChen/dify-plugin-ainestra) — Official Dify Marketplace Model Provider + 1-click DSL templates
-- [n8n-nodes-ainestra](https://github.com/AthrunChen/n8n-nodes-ainestra) — n8n community node & 5 zero-install workflow templates
+- [n8n-nodes-ainestra](https://github.com/AthrunChen/n8n-nodes-ainestra) — n8n community node & 7 zero-install workflow templates
