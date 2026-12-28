@@ -72,7 +72,7 @@ class TestComfyUINodeSchemas(unittest.TestCase):
     def test_example_workflows_reference_registered_nodes_and_valid_links(self) -> None:
         wf_dir = ROOT / "workflows"
         files = sorted(wf_dir.glob("*.json"))
-        self.assertEqual(len(files), 5)
+        self.assertEqual(len(files), 6)
         known = set(NODE_CLASS_MAPPINGS.keys()) | {"SaveImage"}
         for path in files:
             raw_text = path.read_text(encoding="utf-8")

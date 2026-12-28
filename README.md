@@ -62,10 +62,11 @@ Supports both single-group keys and multi-group aggregated keys (`<route_slug>/<
 
 ---
 
-## 1-Click Drag-and-Drop Production Workflows (`workflows/` · 5 Templates)
+## 1-Click Drag-and-Drop Production Workflows (`workflows/` · 6 Templates)
 
 Drag and drop any JSON file from [`workflows/`](./workflows/) straight onto your ComfyUI canvas, set `AINESTRA_API_KEY`, and click **Queue Prompt**:
 
+- [`workflows/commercial_mv_multi_shot_studio.json`](./workflows/commercial_mv_multi_shot_studio.json) — **Full Commercial MV & Product Launch Studio (4-Modality)**: `AinestraPromptEnhancer` (`gpt-6.3-astra` with `deepseek-v4.1-flash` failover) → 16:9 Hero Frame (`gpt-image-2.6-flare`) + Pre-flight Cost Quote & 1080p Async Video (`Veo-3.1-lite-1080P`) + Parallel Commercial Beat (`flowmusic-v1`, `$0.50` cap) + 3D Prop Mesh (`tripo-p-p2`, `$1.00` cap)
 - [`workflows/short_drama_storyboard_to_video_bgm.json`](./workflows/short_drama_storyboard_to_video_bgm.json) — **Short-Drama Full Pipeline**: `AinestraPromptEnhancer` (`claude-sonnet-5-6` with `deepseek-v4.1-flash` 429 failover) → 9:16 Keyframe (`gpt-image-2.6-sunburst`) → Cost Estimate → 1080p Async Video (`kling-v3-pro`) + Parallel Noir BGM (`suno-v6`, `$0.50` `X-Max-Cost` budget cap)
 - [`workflows/commercial_poster_to_3d_asset.json`](./workflows/commercial_poster_to_3d_asset.json) — **Commercial Poster to 3D GLB**: `AinestraPromptEnhancer` (`gpt-6.2-sol` → `gemini-3.8-flash` failover) → Studio Poster (`gemini-nano-banana-3`) → Async 3D GLB Mesh (`tripo-h-v3.1-text-to-3d`, `$1.00` `X-Max-Cost` cap)
 - [`workflows/prompt_to_image.json`](./workflows/prompt_to_image.json) — `AinestraPromptEnhancer` (`deepseek-v4-pro`) → `AinestraImageGenerate` (`gpt-image-2.6-sunburst`) → `SaveImage`
@@ -81,7 +82,7 @@ Drag and drop any JSON file from [`workflows/`](./workflows/) straight onto your
    git clone https://github.com/AthrunChen/comfyui-ainestra-nodes.git
    ```
 2. 推荐通过环境变量设置 `AINESTRA_API_KEY`（支持单分组 Key 与多分组聚合 Key `<route_slug>/<model>`），避免导出的工作流 JSON 携带明文密钥。
-3. 直接拖入 `workflows/` 下的 5 套现成模板即可运行：**短剧分镜生图 + 估价出视频 + 同步生成 Suno 配乐**、**电商海报一键转 3D GLB 模型**、**429 自动降级提示词扩写**，全部内置 `X-Max-Cost` 预算上限与 `Idempotency-Key` 防重保护。
+3. 直接拖入 `workflows/` 下的 6 套现成模板即可运行：**全模态商业 MV 工厂（生图 + Veo 3.1 视频 + FlowMusic 配乐 + Tripo 3D）**、**短剧分镜生图 + 估价出视频 + 同步生成 Suno 配乐**、**电商海报一键转 3D GLB 模型**、**429 自动降级提示词扩写**，全部内置 `X-Max-Cost` 预算上限与 `Idempotency-Key` 防重保护。
 
 ---
 

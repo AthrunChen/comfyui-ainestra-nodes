@@ -1,0 +1,121 @@
+{
+  "last_node_id": 7,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AinestraPromptEnhancer",
+      "pos": [80, 260],
+      "size": [340, 250],
+      "widgets_values": [
+        "16:9 high-budget cyberpunk sneaker commercial MV: sleek matte carbon sneaker floating above wet neon asphalt, volumetric laser beams, dynamic slow-motion dolly zoom",
+        "gpt-6.3-astra",
+        "commercial-mv",
+        0.55,
+        360,
+        "",
+        "",
+        "deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "AinestraImageGenerate",
+      "pos": [480, 40],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 1 }],
+      "widgets_values": [
+        "",
+        "gpt-image-2.6-flare",
+        "1536x1024",
+        "high",
+        ""
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [880, 40],
+      "size": [300, 240],
+      "inputs": [{ "name": "images", "type": "IMAGE", "link": 2 }],
+      "widgets_values": ["ainestra_commercial_mv_hero"]
+    },
+    {
+      "id": 4,
+      "type": "AinestraVideoEstimate",
+      "pos": [480, 310],
+      "size": [340, 220],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 3 }],
+      "widgets_values": [
+        "",
+        "Veo-3.1-lite-1080P",
+        5,
+        "16:9",
+        "1080p",
+        ""
+      ]
+    },
+    {
+      "id": 5,
+      "type": "AinestraVideoGenerate",
+      "pos": [880, 310],
+      "size": [360, 270],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 4 }],
+      "widgets_values": [
+        "",
+        "Veo-3.1-lite-1080P",
+        5,
+        "16:9",
+        "1080p",
+        5.0,
+        60,
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 6,
+      "type": "AinestraMusicGenerate",
+      "pos": [480, 600],
+      "size": [360, 260],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 5 }],
+      "widgets_values": [
+        "",
+        "flowmusic-v1",
+        true,
+        5.0,
+        60,
+        "cyberpunk synthwave commercial beat, punchy bass drop, 124 bpm",
+        0.5,
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 7,
+      "type": "Ainestra3DGenerate",
+      "pos": [880, 600],
+      "size": [360, 260],
+      "inputs": [{ "name": "prompt", "type": "STRING", "link": 6 }],
+      "widgets_values": [
+        "",
+        "tripo-p-p2",
+        "",
+        5.0,
+        60,
+        1.0,
+        "",
+        ""
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "IMAGE"],
+    [3, 1, 0, 4, 0, "STRING"],
+    [4, 1, 0, 5, 0, "STRING"],
+    [5, 1, 0, 6, 0, "STRING"],
+    [6, 1, 0, 7, 0, "STRING"]
+  ],
+  "version": 0.4
+}
